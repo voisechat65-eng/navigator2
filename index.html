@@ -3,32 +3,36 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Мой Навигатор 2.0</title>
+<title>Мой Навигатор 3.0</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
   * { margin:0; padding:0; box-sizing:border-box; font-family:-apple-system,'Segoe UI',Roboto,sans-serif; -webkit-tap-highlight-color:transparent; }
   body { background:#0f1117; color:#fff; height:100vh; overflow:hidden; }
-  #map { width:100%; height:100%; }
+  #map { width:100%; height:100%; touch-action: none; }
   
   /* Кнопки управления */
-  .controls { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); display:flex; gap:10px; z-index:1000; flex-wrap:wrap; justify-content:center; max-width:90%; }
-  .ctrl-btn { background:#1a1d27; border:1px solid #2a2e3d; color:#fff; padding:10px 14px; border-radius:12px; font-size:13px; font-weight:600; cursor:pointer; box-shadow:0 4px 12px rgba(0,0,0,0.4); white-space:nowrap; }
+  .controls { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); display:flex; gap:8px; z-index:1000; flex-wrap:wrap; justify-content:center; max-width:95%; padding:0 10px; }
+  .ctrl-btn { background:#1a1d27; border:1px solid #2a2e3d; color:#fff; padding:12px 16px; border-radius:12px; font-size:14px; font-weight:600; cursor:pointer; box-shadow:0 4px 12px rgba(0,0,0,0.4); white-space:nowrap; }
   .ctrl-btn:active { transform:scale(.95); }
   .ctrl-btn.add { background:linear-gradient(90deg,#22c55e,#16a34a); }
   .ctrl-btn.list { background:linear-gradient(90deg,#3b82f6,#8b5cf6); }
   .ctrl-btn.gps { background:linear-gradient(90deg,#f59e0b,#ef4444); }
-  .ctrl-btn.rotate { background:linear-gradient(90deg,#8b5cf6,#ec4899); }
   
   /* Поиск */
   .search-box { position:fixed; top:10px; left:10px; right:10px; z-index:1000; display:flex; gap:8px; }
-  .search-input { flex:1; background:#1a1d27; border:1px solid #2a2e3d; color:#fff; padding:10px 14px; border-radius:12px; font-size:14px; outline:none; }
-  .search-btn { background:#3b82f6; border:none; color:#fff; padding:10px 14px; border-radius:12px; font-weight:700; cursor:pointer; font-size:13px; }
+  .search-input { flex:1; background:#1a1d27; border:1px solid #2a2e3d; color:#fff; padding:12px 16px; border-radius:12px; font-size:15px; outline:none; }
+  .search-btn { background:#3b82f6; border:none; color:#fff; padding:12px 16px; border-radius:12px; font-weight:700; cursor:pointer; font-size:14px; }
   
   /* GPS индикатор */
   .gps-indicator { position:fixed; top:60px; left:50%; transform:translateX(-50%); background:#1a1d27; border:1px solid #22c55e; color:#22c55e; padding:8px 16px; border-radius:20px; font-size:13px; font-weight:600; z-index:1000; display:none; }
   .gps-indicator.active { display:block; }
+  
+  /* Индикатор вращения */
+  .rotate-hint { position:fixed; top:100px; left:50%; transform:translateX(-50%); background:rgba(139,92,246,0.9); color:#fff; padding:8px 16px; border-radius:20px; font-size:12px; font-weight:600; z-index:1000; display:none; }
+  .rotate-hint.show { display:block; animation:fadeOut 3s forwards; }
+  @keyframes fadeOut { 0%,70% { opacity:1; } 100% { opacity:0; } }
   
   /* Модалка добавления метки */
   .modal-overlay { position:fixed; inset:0; background:rgba(0,0,0,0.7); z-index:2000; display:flex; align-items:center; justify-content:center; padding:20px; }
@@ -74,6 +78,9 @@
   <!-- GPS индикатор -->
   <div id="gpsIndicator" class="gps-indicator">📡 GPS активен</div>
   
+  <!-- Подсказка вращения -->
+  <div id="rotateHint" class="rotate-hint">🔄 Вращай двумя пальцами</div>
+  
   <!-- Поиск -->
   <div class="search-box">
     <input type="text" class="search-input" id="searchInput" placeholder="🔍 Найти место...">
@@ -85,7 +92,6 @@
     <button class="ctrl-btn add" onclick="toggleAddMode()">📍 Метка</button>
     <button class="ctrl-btn list" onclick="showList()">📋 Список</button>
     <button class="ctrl-btn gps" onclick="toggleGPS()">📡 GPS</button>
-    <button class="ctrl-btn rotate" onclick="rotateMap()">🔄 Повернуть</button>
   </div>
   
   <!-- Модалка добавления -->
@@ -118,19 +124,19 @@
   const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
   if (tg) { tg.ready(); tg.expand(); }
   
-  // Инициализация карты с CartoDB Dark Matter (современный стиль, быстро грузится)
+  // Инициализация карты с OpenStreetMap (бесплатно, без API ключа)
   const map = L.map('map', { 
     zoomControl: false,
-    attributionControl: false
+    attributionControl: false,
+    touchRotate: true
   }).setView([55.7558, 37.6173], 13);
   
   L.control.zoom({ position: 'topright' }).addTo(map);
   
-  // Используем CartoDB Dark Matter - современный стиль, быстрее грузится на мобильных
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-    attribution: '© OpenStreetMap © CARTO',
-    maxZoom: 19,
-    subdomains: 'abcd'
+  // OpenStreetMap - бесплатный, работает везде
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap',
+    maxZoom: 19
   }).addTo(map);
   
   // GPS переменные
@@ -140,12 +146,17 @@
   let gpsActive = false;
   
   // Данные
-  let markers = JSON.parse(localStorage.getItem('my_navigator_markers_v2') || '[]');
+  let markers = JSON.parse(localStorage.getItem('my_navigator_markers_v3') || '[]');
   let addMode = false;
   let selectedType = 'good';
   let tempLatLng = null;
   let markerObjects = [];
+  
+  // Вращение карты
   let mapRotation = 0;
+  let isRotating = false;
+  let initialAngle = 0;
+  let initialRotation = 0;
   
   // Цвета маркеров
   const COLORS = { good: '#22c55e', bad: '#ef4444' };
@@ -189,10 +200,56 @@
   }
   renderMarkers();
   
+  // Вращение карты двумя пальцами (pinch-to-rotate)
+  const mapContainer = document.getElementById('map');
+  let touches = [];
+  
+  mapContainer.addEventListener('touchstart', (e) => {
+    touches = Array.from(e.touches);
+    if (touches.length === 2) {
+      isRotating = true;
+      initialAngle = getAngle(touches[0], touches[1]);
+      initialRotation = mapRotation;
+      document.getElementById('rotateHint').classList.add('show');
+      setTimeout(() => document.getElementById('rotateHint').classList.remove('show'), 3000);
+    }
+  });
+  
+  mapContainer.addEventListener('touchmove', (e) => {
+    if (!isRotating || e.touches.length !== 2) return;
+    e.preventDefault();
+    
+    const currentAngle = getAngle(e.touches[0], e.touches[1]);
+    const delta = currentAngle - initialAngle;
+    mapRotation = initialRotation + delta;
+    
+    applyRotation();
+  });
+  
+  mapContainer.addEventListener('touchend', () => {
+    isRotating = false;
+  });
+  
+  function getAngle(touch1, touch2) {
+    const dx = touch2.clientX - touch1.clientX;
+    const dy = touch2.clientY - touch1.clientY;
+    return Math.atan2(dy, dx) * 180 / Math.PI;
+  }
+  
+  function applyRotation() {
+    mapContainer.style.transform = `rotate(${mapRotation}deg)`;
+    // Компенсируем вращение для UI элементов
+    document.querySelectorAll('.controls, .search-box, .gps-indicator, .rotate-hint').forEach(el => {
+      el.style.transform = `translateX(-50%) rotate(-${mapRotation}deg)`;
+    });
+    document.querySelectorAll('.search-box').forEach(el => {
+      el.style.transform = `rotate(-${mapRotation}deg)`;
+    });
+  }
+  
   // GPS трекер
   function toggleGPS() {
     if (gpsActive) {
-      // Выключаем GPS
       if (gpsWatchId) navigator.geolocation.clearWatch(gpsWatchId);
       gpsActive = false;
       if (userMarker) map.removeLayer(userMarker);
@@ -201,9 +258,8 @@
       if (tg) tg.showAlert('GPS выключен');
       else alert('GPS выключен');
     } else {
-      // Включаем GPS
       if (!navigator.geolocation) {
-        alert('GPS не поддерживается браузером');
+        alert('GPS не поддерживается');
         return;
       }
       
@@ -216,7 +272,6 @@
           const lng = pos.coords.longitude;
           const accuracy = pos.coords.accuracy;
           
-          // Обновляем маркер пользователя
           if (userMarker) map.removeLayer(userMarker);
           if (userCircle) map.removeLayer(userCircle);
           
@@ -229,42 +284,21 @@
             weight: 1
           }).addTo(map);
           
-          // Центрируем карту на пользователе (только первый раз)
           if (!userMarker._firstUpdate) {
             map.setView([lat, lng], 16);
             userMarker._firstUpdate = true;
           }
         },
         (err) => {
-          console.error('GPS ошибка:', err);
-          if (err.code === 1) {
-            alert('Доступ к геолокации запрещён. Разрешите в настройках браузера.');
-          } else if (err.code === 2) {
-            alert('GPS недоступен. Проверьте настройки устройства.');
-          } else if (err.code === 3) {
-            console.log('GPS таймаут');
-          }
+          if (err.code === 1) alert('Разреши доступ к геолокации в настройках');
+          else if (err.code === 2) alert('GPS недоступен');
         },
-        {
-          enableHighAccuracy: true,
-          timeout: 10000,
-          maximumAge: 0
-        }
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
       );
       
-      if (tg) tg.showAlert('GPS включён! Следим за тобой 📡');
+      if (tg) tg.showAlert('GPS включён! 📡');
       else alert('GPS включён!');
     }
-  }
-  
-  // Вращение карты
-  function rotateMap() {
-    mapRotation = (mapRotation + 45) % 360;
-    document.getElementById('map').style.transform = `rotate(${mapRotation}deg)`;
-    // Компенсируем вращение для элементов управления
-    document.querySelectorAll('.controls, .search-box, .gps-indicator').forEach(el => {
-      el.style.transform = `rotate(-${mapRotation}deg)`;
-    });
   }
   
   // Режим добавления метки
@@ -309,14 +343,8 @@
     const name = document.getElementById('markerName').value.trim();
     const desc = document.getElementById('markerDesc').value.trim();
     
-    if (!name) {
-      alert('Введи название метки!');
-      return;
-    }
-    if (!tempLatLng) {
-      alert('Ошибка: не выбрана точка на карте');
-      return;
-    }
+    if (!name) { alert('Введи название!'); return; }
+    if (!tempLatLng) { alert('Ошибка точки'); return; }
     
     markers.push({
       lat: tempLatLng.lat,
@@ -327,30 +355,29 @@
       date: new Date().toLocaleDateString('ru-RU')
     });
     
-    localStorage.setItem('my_navigator_markers_v2', JSON.stringify(markers));
+    localStorage.setItem('my_navigator_markers_v3', JSON.stringify(markers));
     renderMarkers();
     closeModal();
     
     if (tg) tg.showAlert('✅ Метка сохранена!');
-    else alert('✅ Метка сохранена!');
+    else alert('✅ Сохранено!');
   }
   
   function deleteMarker(idx) {
-    if (confirm('Удалить эту метку?')) {
+    if (confirm('Удалить метку?')) {
       markers.splice(idx, 1);
-      localStorage.setItem('my_navigator_markers_v2', JSON.stringify(markers));
+      localStorage.setItem('my_navigator_markers_v3', JSON.stringify(markers));
       renderMarkers();
       map.closePopup();
     }
   }
   
-  // Список меток
   function showList() {
     const list = document.getElementById('markerList');
     document.getElementById('markerCount').textContent = markers.length;
     
     if (markers.length === 0) {
-      list.innerHTML = '<p style="text-align:center;color:#aeb4c4;padding:20px">Пока нет меток. Добавь первую! 📍</p>';
+      list.innerHTML = '<p style="text-align:center;color:#aeb4c4;padding:20px">Пока нет меток 📍</p>';
     } else {
       list.innerHTML = markers.map((m, i) => `
         <div class="list-item" onclick="goToMarker(${i})">
@@ -377,7 +404,6 @@
     closeList();
   }
   
-  // Поиск места через Nominatim (OpenStreetMap)
   async function searchPlace() {
     const query = document.getElementById('searchInput').value.trim();
     if (!query) return;
@@ -388,19 +414,18 @@
       if (data.length > 0) {
         map.setView([parseFloat(data[0].lat), parseFloat(data[0].lon)], 16);
       } else {
-        alert('Место не найдено 😕');
+        alert('Не найдено 😕');
       }
     } catch (e) {
       alert('Ошибка поиска');
     }
   }
   
-  // Поиск по Enter
   document.getElementById('searchInput').addEventListener('keypress', e => {
     if (e.key === 'Enter') searchPlace();
   });
   
-  // CSS анимация для маркера пользователя
+  // CSS анимация
   const style = document.createElement('style');
   style.textContent = `
     @keyframes pulse {
