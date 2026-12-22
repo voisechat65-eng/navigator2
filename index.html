@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Мой Навигатор 7.1</title>
+<title>Мой Навигатор 7.2</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -34,10 +34,29 @@
   .route-inputs { display:flex; flex-direction:column; gap:8px; margin-bottom:10px; }
   .route-inputs input { background:#0f1117; border:1px solid #2a2e3d; color:#fff; padding:10px; border-radius:8px; font-size:14px; outline:none; }
   .route-inputs button { background:linear-gradient(90deg,#ec4899,#f43f5e); border:none; color:#fff; padding:10px; border-radius:8px; font-weight:700; cursor:pointer; font-size:14px; }
-  .route-mini { position:fixed; top:60px; left:10px; right:10px; background:#1a1d27; border:1px solid #ec4899; border-radius:12px; padding:8px 10px; z-index:1000; display:none; align-items:center; gap:8px; font-size:12px; max-width:calc(100% - 20px); flex-wrap:wrap; justify-content:center; }
+  
+  /* НОВОЕ: компактная плашка маршрута — тонкая полоска сверху под поиском */
+  .route-mini { 
+    position:fixed; 
+    top:60px; 
+    left:50%; 
+    transform:translateX(-50%); 
+    background:#1a1d27; 
+    border:1px solid #ec4899; 
+    border-radius:20px; 
+    padding:6px 10px; 
+    z-index:1000; 
+    display:none; 
+    align-items:center; 
+    gap:6px; 
+    font-size:12px; 
+    max-width:95%;
+    box-shadow:0 4px 12px rgba(0,0,0,0.5);
+  }
   .route-mini.show { display:flex; }
-  .route-mini .rm-stats { color:#ec4899; font-weight:700; white-space:nowrap; flex:1; text-align:center; }
-  .route-mini button { padding:8px 10px; font-size:11px; }
+  .route-mini .rm-stats { color:#ec4899; font-weight:700; white-space:nowrap; }
+  .route-mini button { padding:6px 10px; font-size:11px; border-radius:8px; }
+  
   .modal-overlay { position:fixed; inset:0; background:rgba(0,0,0,0.7); z-index:2000; display:flex; align-items:center; justify-content:center; padding:20px; }
   .modal { background:#1a1d27; border:1px solid #2a2e3d; border-radius:18px; padding:20px; width:100%; max-width:400px; max-height:90vh; overflow-y:auto; }
   .modal h2 { margin-bottom:14px; font-size:18px; }
@@ -86,7 +105,7 @@
     <span class="rm-stats">🛣 <span id="routeDist">0</span> км • <span id="routeTime">0</span> мин</span>
     <button class="ctrl-btn poi" onclick="findPOI('fuel')">⛽</button>
     <button class="ctrl-btn poi" onclick="findPOI('camera')">📷</button>
-    <button class="ctrl-btn" onclick="clearRoute()">✕ Закрыть</button>
+    <button class="ctrl-btn" onclick="clearRoute()">✕</button>
   </div>
   <div class="search-box">
     <input type="text" class="search-input" id="searchInput" placeholder="🔍 Найти место...">
@@ -129,7 +148,7 @@
   L.control.zoom({ position:'topright' }).addTo(map);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution:'© OpenStreetMap', maxZoom:19 }).addTo(map);
   let gpsWatchId=null, userMarker=null, userCircle=null, gpsActive=false, lastUserPos=null, autoCenterInterval=null, autoCenterCountdown=30;
-  let markers = JSON.parse(localStorage.getItem('nav_markers_v71') || '[]');
+  let markers = JSON.parse(localStorage.getItem('nav_markers_v72') || '[]');
   let addMode=false, routeMode=false, routeStep=0, routePointA=null, routePointB=null, routeLine=null, routeMarkers=[], poiMarkers=[];
   let selectedType='good', tempLatLng=null, markerObjects=[];
   let mapRotation=0, isRotating=false, initialAngle=0, initialRotation=0;
@@ -161,8 +180,8 @@
   function openModal(){ document.getElementById('addModal').classList.remove('hidden'); document.getElementById('markerName').value=''; document.getElementById('markerDesc').value=''; selectType('good',document.querySelector('.type-btn.good')); }
   function closeModal(){ document.getElementById('addModal').classList.add('hidden'); tempLatLng=null; }
   function selectType(type,el){ selectedType=type; document.querySelectorAll('.type-btn').forEach(b=>b.classList.remove('active')); el.classList.add('active'); }
-  function saveMarker(){ const name=document.getElementById('markerName').value.trim(), desc=document.getElementById('markerDesc').value.trim(); if(!name){alert('Введи название!');return;} if(!tempLatLng){alert('Ошибка точки');return;} markers.push({lat:tempLatLng.lat,lng:tempLatLng.lng,name,desc,type:selectedType,date:new Date().toLocaleDateString('ru-RU')}); localStorage.setItem('nav_markers_v71',JSON.stringify(markers)); renderMarkers(); closeModal(); alert('✅ Метка сохранена!'); }
-  function deleteMarker(idx){ if(confirm('Удалить метку?')){ markers.splice(idx,1); localStorage.setItem('nav_markers_v71',JSON.stringify(markers)); renderMarkers(); map.closePopup(); } }
+  function saveMarker(){ const name=document.getElementById('markerName').value.trim(), desc=document.getElementById('markerDesc').value.trim(); if(!name){alert('Введи название!');return;} if(!tempLatLng){alert('Ошибка точки');return;} markers.push({lat:tempLatLng.lat,lng:tempLatLng.lng,name,desc,type:selectedType,date:new Date().toLocaleDateString('ru-RU')}); localStorage.setItem('nav_markers_v72',JSON.stringify(markers)); renderMarkers(); closeModal(); alert('✅ Метка сохранена!'); }
+  function deleteMarker(idx){ if(confirm('Удалить метку?')){ markers.splice(idx,1); localStorage.setItem('nav_markers_v72',JSON.stringify(markers)); renderMarkers(); map.closePopup(); } }
   function showList(){ const list=document.getElementById('markerList'); document.getElementById('markerCount').textContent=markers.length; if(markers.length===0){ list.innerHTML='<p style="text-align:center;color:#aeb4c4;padding:20px">Пока нет меток 📍</p>'; } else { list.innerHTML=markers.map((m,i)=>`<div class="list-item" onclick="goToMarker(${i})"><div class="list-dot" style="background:${COLORS[m.type]}"></div><div class="list-info"><div class="list-name">${m.name}</div><div class="list-desc">${m.desc||'Без описания'} • ${m.date}</div></div></div>`).join(''); } document.getElementById('listOverlay').classList.remove('hidden'); }
   function closeList(){ document.getElementById('listOverlay').classList.add('hidden'); }
   function goToMarker(idx){ const m=markers[idx]; map.flyTo([m.lat,m.lng],17,{duration:1}); markerObjects[idx].openPopup(); closeList(); }
